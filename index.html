@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLIP &amp; SigLIP 3D Explorer — arXiv:2103.00020 &amp; arXiv:2303.15343</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top">
+        <span class="brand-cube" aria-hidden="true"></span>
+        <div>
+          <span class="brand-title">CLIP &amp; SigLIP · 3D Architecture Explorer</span>
+          <span class="brand-sub">References: arXiv:2103.00020 (OpenAI) &amp; arXiv:2303.15343 (Google Research)</span>
+        </div>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#playground">3D Pipeline</a>
+        <a href="#compare">Softmax vs. Sigmoid</a>
+        <a href="#paper">Paper &amp; Math</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#quiz">Quiz</a>
+        <a class="nav-pill" href="https://arxiv.org/pdf/2103.00020" target="_blank" rel="noopener">CLIP PDF ↗</a>
+        <a class="nav-pill nav-pill-green" href="https://arxiv.org/pdf/2303.15343" target="_blank" rel="noopener">SigLIP PDF ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">Interactive 3D Explainer · OpenAI (2021) &amp; Google Research (ICCV 2023)</div>
+          <h1>Contrastive <span>Vision–Language</span> Pre-Training</h1>
+          <p class="hero-lead">
+            Explore how <strong>CLIP</strong> (<code>arXiv:2103.00020</code>) aligns images and natural language in a shared
+            embedding space for <strong>zero-shot transfer</strong>, and how <strong>SigLIP</strong> (<code>arXiv:2303.15343</code>)
+            replaces CLIP's global Softmax cross-entropy with a memory-efficient <strong>pairwise Sigmoid loss</strong>.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#playground">Launch 3D Walkthrough ↓</a>
+            <a class="btn btn-ghost" href="#compare">Compare Softmax vs. Sigmoid</a>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-card">
+            <div class="stat-val">400M / WebLI</div>
+            <div class="stat-lbl">Pre-Training Scale</div>
+            <div class="stat-note">WIT-400M (CLIP) · WebLI (SigLIP)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">76.2% / 84.5%</div>
+            <div class="stat-lbl">ImageNet Zero-Shot</div>
+            <div class="stat-note">CLIP ViT-L@336 · SigLiT (4 TPUv4)</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">b = -10</div>
+            <div class="stat-lbl">SigLIP Prior Bias</div>
+            <div class="stat-note">Balances 1 pos vs. (N−1) negatives</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val">O(N² / D)</div>
+            <div class="stat-lbl">Chunked Sigmoid</div>
+            <div class="stat-note">Eliminates global softmax all-gather</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 3D Playground -->
+    <section id="playground" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Interactive 3D Dual-Encoder Contrastive Pipeline</h2>
+            <p>Drag to orbit 360° · Scroll to zoom · Click any <strong>3D Image</strong>, <strong>Caption</strong>, or <strong>Matrix Bar</strong> to inspect pairwise alignment &amp; loss.</p>
+          </div>
+          <div class="head-tools">
+            <form id="custom-prompt-form" class="custom-form">
+              <input id="custom-prompt-input" type="text" placeholder="Add zero-shot prompt (e.g. a photo of a dog)..." maxlength="70" />
+              <button class="btn btn-outline btn-sm" type="submit">+ Test Prompt</button>
+            </form>
+            <label class="btn btn-outline btn-sm upload-btn" for="upload-input">+ Upload Image</label>
+            <input id="upload-input" type="file" accept="image/*" hidden />
+          </div>
+        </div>
+
+        <!-- Batch Image-Text Pair Bar -->
+        <div class="pair-bar" id="pair-bar" role="listbox" aria-label="Active Image-Text Batch"></div>
+
+        <div class="workspace-grid">
+          <div class="viewport-card">
+            <div class="viewport-toolbar">
+              <div class="cam-pills">
+                <button class="pill active" data-cam="overview" type="button">Isometric</button>
+                <button class="pill" data-cam="vision" type="button">Vision Tower</button>
+                <button class="pill" data-cam="text" type="button">Text Tower</button>
+                <button class="pill" data-cam="matrix" type="button">N×N Matrix</button>
+                <button class="pill" data-cam="top" type="button">Top-Down</button>
+                <button class="pill" id="btn-autorotate" type="button">Auto-Orbit: Off</button>
+              </div>
+              <div class="sim-controls">
+                <div class="mode-switch" role="group" aria-label="Loss Objective">
+                  <button class="mode-btn" id="btn-mode-clip" data-mode="clip" type="button">CLIP (Softmax)</button>
+                  <button class="mode-btn active" id="btn-mode-siglip" data-mode="siglip" type="button">SigLIP (Sigmoid)</button>
+                </div>
+                <label class="slider-pill">
+                  <span>t=<strong id="val-temp">12</strong></span>
+                  <input id="slider-temp" type="range" min="4" max="24" step="1" value="12" />
+                </label>
+                <label class="slider-pill" id="bias-control">
+                  <span>b=<strong id="val-bias">-10</strong></span>
+                  <input id="slider-bias" type="range" min="-15" max="0" step="0.5" value="-10" />
+                </label>
+              </div>
+            </div>
+
+            <div class="canvas-stage">
+              <canvas id="clip-3d-canvas"></canvas>
+              <div class="canvas-badge">
+                Mode: <strong id="badge-mode">SigLIP (Sigmoid)</strong> · Pair: <strong id="badge-pair">(I₁, T₁) Match</strong>
+              </div>
+            </div>
+
+            <!-- Walkthrough Bar -->
+            <div class="walkthrough-bar">
+              <div class="wt-controls">
+                <button id="btn-prev-step" class="btn-icon" type="button" title="Previous Stage">◀</button>
+                <button id="btn-play-tour" class="btn btn-primary btn-sm" type="button">▶ Auto Tour</button>
+                <button id="btn-next-step" class="btn-icon" type="button" title="Next Stage">▶</button>
+              </div>
+              <div class="step-pills" id="step-pills"></div>
+            </div>
+
+            <div class="stage-detail-box" id="stage-detail-box"></div>
+          </div>
+
+          <!-- Right Inspector Column -->
+          <aside class="inspector-col">
+            <div class="panel-card">
+              <div class="panel-header">
+                <h3>Pair &amp; Loss Inspector</h3>
+                <span class="tag-pill" id="insp-match-badge">Positive Pair (y = +1)</span>
+              </div>
+
+              <div class="pair-preview-row">
+                <canvas id="insp-img-preview" width="76" height="76"></canvas>
+                <div class="pair-meta">
+                  <div class="insp-title" id="insp-title">I₁ × T₁ · Tabby Cat</div>
+                  <div class="insp-sub" id="insp-caption">"a close-up photo of a tabby cat with green eyes"</div>
+                  <div class="metric-chips" id="insp-chips"></div>
+                </div>
+              </div>
+
+              <div class="sub-block">
+                <div class="sub-label">Interactive N×N Similarity &amp; Loss Matrix (Click Cell)</div>
+                <div class="matrix-row">
+                  <canvas id="matrix-canvas" width="168" height="168"></canvas>
+                  <div class="matrix-stats" id="matrix-stats"></div>
+                </div>
+              </div>
+
+              <div class="sub-block">
+                <div class="sub-label">Sigmoid σ(t·cos + b) Response Curve</div>
+                <canvas id="loss-curve-canvas" width="360" height="122"></canvas>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-header">
+                <h3>Zero-Shot Prompt Classifier</h3>
+                <span class="tag-pill" id="zs-mode-tag">No Fine-Tuning</span>
+              </div>
+              <div id="zs-bars" class="pred-bars"></div>
+              <p class="insight-text" id="zs-insight"></p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Softmax vs Sigmoid Comparison Lab -->
+    <section id="compare" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>CLIP Softmax vs. SigLIP Sigmoid Comparison Lab</h2>
+            <p>
+              Adjust the global training batch size <code>N</code> and device count <code>D</code> to see why
+              <strong>CLIP</strong> requires expensive global normalization across devices while <strong>SigLIP</strong>
+              decouples batch size via chunked pairwise binary cross-entropy.
+            </p>
+          </div>
+        </div>
+
+        <div class="compare-selectors">
+          <label class="compare-picker">
+            <span>Global Batch Size (N):</span>
+            <select id="sim-batch-size">
+              <option value="512">N = 512 (Small Batch)</option>
+              <option value="4096">N = 4,096 (Medium)</option>
+              <option value="32768" selected>N = 32,768 (Optimal Peak)</option>
+              <option value="307200">N = 307,200 (Large Scale)</option>
+              <option value="1048576">N = 1,048,576 (1M Extreme)</option>
+            </select>
+          </label>
+          <span class="vs-badge">VS</span>
+          <label class="compare-picker">
+            <span>Accelerator Chips (D):</span>
+            <select id="sim-devices">
+              <option value="4">4 Chips (e.g. 4 TPUv4 SigLiT)</option>
+              <option value="64">64 Chips</option>
+              <option value="256" selected>256 Chips (TPU Pod / GPU Cluster)</option>
+              <option value="1024">1,024 Chips</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare-card" id="compare-clip-card"></div>
+          <div class="compare-card" id="compare-siglip-card"></div>
+        </div>
+
+        <div class="callout-strip">
+          <strong>Key Finding from arXiv:2303.15343:</strong> Standard Softmax contrastive loss couples every pair through a global
+          denominator <code>∑ₖ exp(t⟨uᵢ, vₖ⟩)</code>, forcing an all-gather of embeddings and materializing huge logit matrices.
+          SigLIP turns the objective into independent binary classification on each pair with <code>b = −10</code>, peaking cleanly at
+          <strong>batch size 32k</strong> while performing stably even at small batches like 512–4k.
+        </div>
+      </div>
+    </section>
+
+    <!-- Paper Breakdown -->
+    <section id="paper" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Paper Breakdown: CLIP &amp; SigLIP</h2>
+            <p>
+              <strong>CLIP (arXiv:2103.00020):</strong> Alec Radford, Jong Wook Kim, Chris Hallacy, Aditya Ramesh, Gabriel Goh, et al. (OpenAI) ·
+              <strong>SigLIP (arXiv:2303.15343):</strong> Xiaohua Zhai, Basil Mustafa, Alexander Kolesnikov, Lucas Beyer (Google Research)
+            </p>
+          </div>
+        </div>
+
+        <div class="cards-3">
+          <article class="info-card">
+            <div class="card-num">01 · CLIP Symmetric Softmax (2103.00020)</div>
+            <h3>Contrastive Pre-Training on 400M Pairs</h3>
+            <p>
+              CLIP trains an image encoder <code>f_img</code> and text encoder <code>f_txt</code> jointly on 400M WebImageText (WIT) pairs
+              to maximize cosine similarity of the <code>N</code> true diagonal pairs while minimizing the <code>N² − N</code> off-diagonal negatives
+              using symmetric cross-entropy over rows and columns.
+            </p>
+            <div class="eq-box">L_CLIP = ½ [ CE_img→txt(t·U·Vᵀ) + CE_txt→img(t·V·Uᵀ) ]</div>
+          </article>
+
+          <article class="info-card">
+            <div class="card-num">02 · SigLIP Pairwise Sigmoid (2303.15343)</div>
+            <h3>Eliminating the Global Softmax Denominator</h3>
+            <p>
+              SigLIP treats every image–text pair <code>(i, j)</code> independently as a binary logistic regression problem with label
+              <code>yᵢⱼ = +1</code> on the diagonal and <code>−1</code> off-diagonal. Because pairs do not depend on a global batch sum,
+              loss computation can be cleanly chunked across accelerators.
+            </p>
+            <div class="eq-box">L_SigLIP = −(1/N) ∑ᵢ ∑ⱼ log σ( yᵢⱼ · ( t⟨uᵢ, vⱼ⟩ + b ) )</div>
+          </article>
+
+          <article class="info-card">
+            <div class="card-num">03 · Negative-Prior Bias &amp; Temperature</div>
+            <h3>Why Initializing b = −10 Matters</h3>
+            <p>
+              Each image has <code>1</code> positive match and <code>N − 1</code> negative mismatches. Starting with an unbiased classifier
+              causes huge early gradient spikes pushing all logits negative. Initializing learnable temperature <code>t = exp(t') ≈ 10</code>
+              and bias <code>b = −10</code> aligns initialization with the heavy negative prior.
+            </p>
+            <div class="eq-box">t = exp(t') ≈ 10 &nbsp;|&nbsp; b_init = −10 &nbsp;|&nbsp; σ(x) = 1 / (1 + e⁻ˣ)</div>
+          </article>
+        </div>
+
+        <div class="inductive-box">
+          <div>
+            <h3>Zero-Shot Transfer &amp; Prompt Ensembling (CLIP)</h3>
+            <p>
+              Instead of predicting fixed ImageNet integer IDs, CLIP converts class names into natural language sentences—e.g.
+              <code>"a photo of a {object}."</code>—and ensembles embeddings across <strong>80 prompt templates</strong> to eliminate polysemy
+              and distribution shift. Zero-shot CLIP ViT-L/14@336px reaches <strong>76.2%</strong> on ImageNet without seeing a single ImageNet label,
+              showing dramatically higher robustness on ImageNet-R, ImageNet-Sketch, and ObjectNet than supervised ResNets.
+            </p>
+          </div>
+          <div class="hybrid-note">
+            <h4>SigLiT: 84.5% ImageNet Zero-Shot in 2 Days</h4>
+            <p>
+              Combining Sigmoid loss with <strong>Locked-Image Tuning (LiT)</strong>—freezing a pre-trained ViT vision backbone and training only
+              the text tower—<strong>SigLiT</strong> achieves <strong>84.5%</strong> zero-shot ImageNet top-1 accuracy on WebLI using just
+              <strong>4 TPUv4 chips for 2 days</strong>!
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Benchmarks -->
+    <section id="benchmarks" class="section section-alt">
+      <div class="container">
+        <div class="tables-grid">
+          <div class="table-card">
+            <h3>Table 1 · CLIP Zero-Shot ImageNet-1k (arXiv:2103.00020)</h3>
+            <p class="table-sub">Pre-trained on WIT-400M with global batch size 32,768 for 32 epochs + 80-prompt ensembling.</p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>CLIP Backbone</th>
+                    <th>Input Res</th>
+                    <th>ImageNet Zero-Shot</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>ResNet-50</strong></td>
+                    <td>224×224</td>
+                    <td>59.6%</td>
+                    <td>Matches supervised RN50 baseline</td>
+                  </tr>
+                  <tr>
+                    <td><strong>ViT-B/32</strong></td>
+                    <td>224×224</td>
+                    <td>63.3%</td>
+                    <td>Fastest CLIP ViT variant</td>
+                  </tr>
+                  <tr>
+                    <td><strong>ViT-B/16</strong></td>
+                    <td>224×224</td>
+                    <td>68.3%</td>
+                    <td>Finer 16×16 patches (+5.0%)</td>
+                  </tr>
+                  <tr>
+                    <td><strong>ViT-L/14</strong></td>
+                    <td>224×224</td>
+                    <td>75.5%</td>
+                    <td>Large 307M vision tower</td>
+                  </tr>
+                  <tr class="highlight-row">
+                    <td><strong>ViT-L/14@336px</strong></td>
+                    <td>336×336</td>
+                    <td><strong>76.2%</strong></td>
+                    <td>Best CLIP paper zero-shot score</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="table-card">
+            <h3>Table 2 · SigLIP &amp; SigLiT Scaling on WebLI (arXiv:2303.15343)</h3>
+            <p class="table-sub">Pairwise sigmoid loss achieves peak efficiency at 32k batch size and scales cleanly to So400m &amp; LiT.</p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Model Variant</th>
+                    <th>Batch / Recipe</th>
+                    <th>ImageNet Zero-Shot</th>
+                    <th>Highlight</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>SigLIP ViT-B/16</strong></td>
+                    <td>32k · WebLI</td>
+                    <td>~69% – 70%</td>
+                    <td>Outperforms Softmax at small/mid batches</td>
+                  </tr>
+                  <tr>
+                    <td><strong>SigLIP ViT-L/16</strong></td>
+                    <td>32k · WebLI</td>
+                    <td>~80.5%</td>
+                    <td>Strong scaling with zero global all-gather</td>
+                  </tr>
+                  <tr>
+                    <td><strong>SigLIP So400m (384px)</strong></td>
+                    <td>32k · Shape-Opt ViT</td>
+                    <td><strong>83.1%</strong></td>
+                    <td>Popular VLM vision encoder (PaliGemma, etc.)</td>
+                  </tr>
+                  <tr class="highlight-row">
+                    <td><strong>SigLiT (Large LiT)</strong></td>
+                    <td>Locked Vision · 4 TPUv4</td>
+                    <td><strong>84.5%</strong></td>
+                    <td>Trained in just 2 days on 4 chips</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz -->
+    <section id="quiz" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Quick Knowledge Check (CLIP &amp; SigLIP)</h2>
+            <p>Test your understanding of arXiv:2103.00020 and arXiv:2303.15343.</p>
+          </div>
+          <div class="quiz-score" id="quiz-score">Score: 0 / 5</div>
+        </div>
+        <div id="quiz-container" class="quiz-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>CLIP &amp; SigLIP 3D Explorer</strong> · Interactive 3D Visual Guide to
+        <a href="https://arxiv.org/pdf/2103.00020" target="_blank" rel="noopener">arXiv:2103.00020</a> &amp;
+        <a href="https://arxiv.org/pdf/2303.15343" target="_blank" rel="noopener">arXiv:2303.15343</a>
+      </div>
+      <div>
+        Zero-dependency interactive HTML/JS · Works offline &amp; on GitHub Pages
+      </div>
+    </div>
+  </footer>
+
+  <script src="dataset.js"></script>
+  <script src="engine3d.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
