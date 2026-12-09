@@ -14,8 +14,8 @@ An interactive 3D web application explaining **CLIP** (*"Learning Transferable V
     5. Zero-Shot Transfer via Natural Language Prompts
   - Click any 3D image, caption, or similarity bar to inspect its alignment and loss.
 - **Live Loss & Zero-Shot Simulator (`dataset.js`)**:
-  - 6 built-in procedural image–text pairs plus **Custom Image Upload** and **Live Zero-Shot Prompt Input**.
-  - Interactive temperature ($t$) and negative-prior bias ($b$) sliders with a live $\sigma(t \cdot \cos + b)$ response curve.
+  - 6 built-in procedural image–text pairs plus **Custom Text Input & Pair Generator** (generate a matching procedural 3D pair from any text, update an active Text Tower caption $T_j$ to test mismatches, or add custom zero-shot prompts) and **Custom Image Upload**.
+  - Tokenized Text Tower preview (`[SOS] ... [EOS]`), interactive temperature ($t$) and negative-prior bias ($b$) sliders, and a live $\sigma(t \cdot \cos + b)$ response curve.
 - **CLIP vs. SigLIP Comparison Lab, Benchmarks & Quiz**:
   - Interactive batch size ($512$ to $1\text{M}$) & chip count ($D$) scaling comparison.
   - Paper equations, ImageNet zero-shot benchmark tables (CLIP `76.2%` ViT-L/14@336px, SigLIP So400m `83.1%`, SigLiT `84.5%`), and a 5-question interactive quiz.

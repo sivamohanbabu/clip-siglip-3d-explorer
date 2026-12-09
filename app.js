@@ -9,6 +9,8 @@
     getCanvas,
     embedTextPrompt,
     createCustomImageEntry,
+    createCustomTextPair,
+    updatePairCaption,
     computeBatchMetrics,
     evaluateZeroShot,
     sigmoid
@@ -245,6 +247,21 @@
       <span class="m-chip">Pair Loss: <strong>${sigL.toFixed(3)}</strong></span>
     `;
 
+    const tokensEl = document.getElementById('insp-tokens');
+    if (tokensEl) {
+      tokensEl.innerHTML = (txtPair.tokens || [])
+        .map((tok) => {
+          const isSpecial = tok === '[SOS]' || tok === '[EOS]';
+          return `<span class="tok-chip${isSpecial ? ' special' : ''}">${tok}</span>`;
+        })
+        .join('');
+    }
+
+    const updateBtn = document.getElementById('btn-update-caption');
+    if (updateBtn) {
+      updateBtn.textContent = `↻ Update Active T${j + 1}`;
+    }
+
     drawMatrixHeatmap();
     drawLossCurve(cos, isMatch);
     renderPairBar();
@@ -471,17 +488,67 @@
     recompute();
   });
 
-  // Custom Prompt Form
-  document.getElementById('custom-prompt-form').addEventListener('submit', (e) => {
+  // Custom Text Input & Pair Generator Workbench
+  function setCustomStatus(msg) {
+    const el = document.getElementById('custom-text-status');
+    if (el) el.textContent = msg;
+  }
+
+  document.getElementById('custom-text-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const input = document.getElementById('custom-prompt-input');
+    const input = document.getElementById('custom-text-input');
     const txt = input.value.trim();
     if (!txt) return;
+
+    const entry = createCustomTextPair(txt);
+    state.pairs.unshift(entry);
+    state.activeBatchIndices = [0, 1, 2, 3, 4, 5];
+    state.selectedImg = 0;
+    state.selectedTxt = 0;
     state.customPrompts.unshift(txt);
     state.customPrompts = state.customPrompts.slice(0, 3);
-    input.value = '';
-    // Jump to stage 5 to show zero-shot prompt transfer in 3D if desired
+    renderPairBar();
     recompute();
+    setCustomStatus(`Generated 3D Pair I₁/T₁ for "${txt}" (${entry.tokens.length} tokens)`);
+  });
+
+  document.getElementById('btn-update-caption').addEventListener('click', () => {
+    const input = document.getElementById('custom-text-input');
+    const txt = input.value.trim();
+    if (!txt) {
+      input.focus();
+      setCustomStatus('Enter text above first to update the selected Text Tower caption.');
+      return;
+    }
+    const targetIdx = state.activeBatchIndices[state.selectedTxt];
+    const targetPair = state.pairs[targetIdx];
+    updatePairCaption(targetPair, txt);
+    renderPairBar();
+    recompute();
+    setCustomStatus(`Updated T${state.selectedTxt + 1} caption to "${txt}" — N×N matrix & loss recomputed!`);
+  });
+
+  document.getElementById('btn-add-prompt').addEventListener('click', () => {
+    const input = document.getElementById('custom-text-input');
+    const txt = input.value.trim();
+    if (!txt) {
+      input.focus();
+      setCustomStatus('Enter text above first to add a Zero-Shot candidate prompt.');
+      return;
+    }
+    state.customPrompts.unshift(txt);
+    state.customPrompts = state.customPrompts.slice(0, 4);
+    recompute();
+    setCustomStatus(`Added zero-shot prompt "${txt}" to Stage 5 classifier.`);
+  });
+
+  document.querySelectorAll('.quick-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const input = document.getElementById('custom-text-input');
+      input.value = chip.dataset.text || '';
+      input.focus();
+      setCustomStatus(`Filled "${input.value}" — click Generate 3D Pair, Update Active T, or + Zero-Shot Prompt.`);
+    });
   });
 
   // Custom Image Upload

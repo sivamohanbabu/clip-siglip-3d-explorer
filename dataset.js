@@ -611,19 +611,21 @@ window.VLDataset = (function () {
     const t = (text || '').toLowerCase();
     const v = [0.06, 0.06, 0.06, 0.06, 0.06, 0.12, 0.12, 0.10];
 
-    const rules = [
-      { words: ['cat', 'kitten', 'tabby', 'dog', 'puppy', 'retriever', 'pet', 'animal', 'bird', 'lion'], idx: 0, w: 0.92 },
-      { words: ['car', 'vehicle', 'sports', 'truck', 'bus', 'bike', 'boat', 'ship', 'plane', 'driving'], idx: 1, w: 0.92 },
-      { words: ['flower', 'sunflower', 'plant', 'tree', 'forest', 'bloom', 'yellow', 'petal', 'leaf', 'garden'], idx: 2, w: 0.90 },
-      { words: ['mountain', 'alpine', 'snow', 'peak', 'lake', 'ocean', 'sea', 'water', 'wave', 'river', 'sail'], idx: 3, w: 0.88 },
-      { words: ['coffee', 'espresso', 'cup', 'tea', 'mug', 'food', 'latte', 'drink', 'cake', 'fruit'], idx: 4, w: 0.92 },
-      { words: ['red', 'orange', 'yellow', 'sunset', 'warm', 'golden', 'sunny', 'brown'], idx: 5, w: 0.42 },
-      { words: ['blue', 'sky', 'ocean', 'ice', 'snow', 'cool', 'night', 'water'], idx: 6, w: 0.42 },
-      { words: ['city', 'highway', 'road', 'building', 'wood', 'ceramic', 'table', 'indoor'], idx: 7, w: 0.35 }
+    const rawRules = [
+      { words: ['cat', 'kitten', 'tabby', 'feline'], idx: 0, w: 0.92 },
+      { words: ['dog', 'puppy', 'retriever', 'pet', 'animal', 'bird', 'lion', 'wolf', 'fox'], idx: 0, w: 0.90 },
+      { words: ['car', 'vehicle', 'sports', 'truck', 'bus', 'bike', 'plane', 'driving', 'neon', 'cyber'], idx: 1, w: 0.92 },
+      { words: ['boat', 'ship', 'sailboat', 'yacht'], idx: 1, w: 0.45 },
+      { words: ['flower', 'sunflower', 'plant', 'tree', 'forest', 'bloom', 'grass', 'petal', 'leaf', 'garden'], idx: 2, w: 0.90 },
+      { words: ['mountain', 'alpine', 'snow', 'peak', 'lake', 'ocean', 'sea', 'water', 'wave', 'river', 'sail', 'boat'], idx: 3, w: 0.88 },
+      { words: ['coffee', 'espresso', 'cup', 'tea', 'mug', 'food', 'latte', 'drink', 'cake', 'fruit', 'cafe'], idx: 4, w: 0.92 },
+      { words: ['red', 'orange', 'yellow', 'sunset', 'warm', 'golden', 'sunny', 'brown'], idx: 5, w: 0.44 },
+      { words: ['blue', 'sky', 'ocean', 'ice', 'snow', 'cool', 'night', 'water', 'moon', 'star'], idx: 6, w: 0.44 },
+      { words: ['city', 'highway', 'road', 'building', 'wood', 'ceramic', 'table', 'indoor', 'cyber', 'futuristic'], idx: 7, w: 0.38 }
     ];
 
     let matched = false;
-    rules.forEach((r) => {
+    rawRules.forEach((r) => {
       if (r.words.some((w) => t.includes(w))) {
         v[r.idx] += r.w;
         matched = true;
@@ -631,14 +633,214 @@ window.VLDataset = (function () {
     });
 
     if (!matched) {
-      // Deterministic hash fallback for arbitrary words
       let h = 0;
       for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
-      v[h % 8] += 0.65;
-      v[(h >> 3) % 8] += 0.4;
+      v[h % 8] += 0.72;
+      v[(h >> 3) % 8] += 0.45;
     }
 
     return normalize(v);
+  }
+
+  function tokenizeCaption(text) {
+    const clean = (text || 'a photo').trim().toLowerCase().replace(/[^a-z0-9\s'-]/g, ' ');
+    const words = clean.split(/\s+/).filter(Boolean).slice(0, 10);
+    return ['[SOS]', ...words, '[EOS]'];
+  }
+
+  /**
+   * Procedurally paints an illustrative 224x224 visual scene matching any custom text.
+   */
+  function drawGeneratedScene(ctx, text) {
+    const t = (text || '').toLowerCase();
+    const isNight = /night|dark|moon|star|neon|cyber|space/.test(t);
+    const isSunset = /sunset|golden|orange|warm|dawn|dusk/.test(t);
+    const isWater = /ocean|sea|lake|water|wave|river|boat|sail/.test(t);
+    const isGrass = /grass|forest|tree|garden|park|meadow|flower|sunflower|plant/.test(t);
+
+    // 1. Sky / Backdrop
+    const sky = ctx.createLinearGradient(0, 0, 0, 145);
+    if (isNight) {
+      sky.addColorStop(0, '#070b1e');
+      sky.addColorStop(0.6, '#1e1b4b');
+      sky.addColorStop(1, '#312e81');
+    } else if (isSunset) {
+      sky.addColorStop(0, '#1e1b4b');
+      sky.addColorStop(0.55, '#be185d');
+      sky.addColorStop(1, '#f59e0b');
+    } else {
+      sky.addColorStop(0, '#0369a1');
+      sky.addColorStop(0.65, '#38bdf8');
+      sky.addColorStop(1, '#bae6fd');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, SIZE, 145);
+
+    if (isNight) {
+      ctx.fillStyle = '#fef08a';
+      for (let i = 0; i < 18; i++) {
+        const sx = ((i * 53 + 17) % 200) + 12;
+        const sy = ((i * 37 + 11) % 100) + 10;
+        ctx.beginPath();
+        ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(175, 42, 16, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (/sun|sunset|sunny|bright|golden|day/.test(t)) {
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(174, isSunset ? 112 : 44, 20, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Ground / Water
+    const ground = ctx.createLinearGradient(0, 145, 0, SIZE);
+    if (isWater) {
+      ground.addColorStop(0, '#0284c7');
+      ground.addColorStop(1, '#082f49');
+    } else if (isGrass) {
+      ground.addColorStop(0, '#16a34a');
+      ground.addColorStop(1, '#14532d');
+    } else {
+      ground.addColorStop(0, '#334155');
+      ground.addColorStop(1, '#0f172a');
+    }
+    ctx.fillStyle = ground;
+    ctx.fillRect(0, 145, SIZE, SIZE - 145);
+
+    // 3. Subject rendering based on keywords
+    if (/mountain|peak|snow|alpine|hill/.test(t)) {
+      ctx.fillStyle = '#475569';
+      ctx.beginPath();
+      ctx.moveTo(26, 152); ctx.lineTo(112, 46); ctx.lineTo(198, 152);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(112, 46); ctx.lineTo(138, 80); ctx.lineTo(112, 74); ctx.lineTo(86, 82);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (/car|vehicle|sports|truck|highway|neon/.test(t)) {
+      ctx.fillStyle = /blue/.test(t) ? '#3b82f6' : /yellow|gold/.test(t) ? '#eab308' : '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(34, 150); ctx.lineTo(44, 128); ctx.lineTo(80, 108); ctx.lineTo(144, 108);
+      ctx.lineTo(186, 128); ctx.lineTo(192, 150); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      [68, 156].forEach((wx) => {
+        ctx.beginPath(); ctx.arc(wx, 152, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.arc(wx, 152, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0f172a';
+      });
+    } else if (/boat|sail|ship/.test(t)) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(112, 46); ctx.lineTo(164, 134); ctx.lineTo(112, 134); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.moveTo(64, 142); ctx.lineTo(164, 142); ctx.lineTo(148, 162); ctx.lineTo(80, 162); ctx.closePath(); ctx.fill();
+    } else if (/dog|puppy|retriever|cat|kitten|pet|fox|lion/.test(t)) {
+      const fur = /black/.test(t) ? '#334155' : /white/.test(t) ? '#e2e8f0' : /cat|tabby/.test(t) ? '#c2783a' : '#d97706';
+      ctx.fillStyle = fur;
+      ctx.beginPath(); ctx.ellipse(112, 168, 42, 34, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(112, 114, 38, 0, Math.PI * 2); ctx.fill();
+      // Ears
+      ctx.beginPath(); ctx.ellipse(76, 108, 11, 22, 0.25, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(148, 108, 11, 22, -0.25, 0, Math.PI * 2); ctx.fill();
+      // Eyes & Nose
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(98, 108, 4.5, 0, Math.PI * 2); ctx.arc(126, 108, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(112, 124, 7, 5, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (/flower|sunflower|rose|tulip|bloom/.test(t)) {
+      ctx.strokeStyle = '#15803d'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(112, 110); ctx.lineTo(112, SIZE); ctx.stroke();
+      const petalCol = /red|rose/.test(t) ? '#f43f5e' : /purple/.test(t) ? '#a855f7' : '#facc15';
+      for (let i = 0; i < 14; i++) {
+        ctx.save();
+        ctx.translate(112, 102);
+        ctx.rotate((i / 14) * Math.PI * 2);
+        ctx.fillStyle = petalCol;
+        ctx.beginPath(); ctx.ellipse(32, 0, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath(); ctx.arc(112, 102, 20, 0, Math.PI * 2); ctx.fill();
+    } else if (/coffee|latte|espresso|tea|cup|mug/.test(t)) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.moveTo(72, 102); ctx.lineTo(152, 102); ctx.quadraticCurveTo(148, 162, 112, 162); ctx.quadraticCurveTo(76, 162, 72, 102);
+      ctx.fill();
+      ctx.fillStyle = '#78350f';
+      ctx.beginPath(); ctx.ellipse(112, 103, 37, 10, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (!/mountain|peak|snow|alpine|hill/.test(t)) {
+      // Abstract multimodal geometric emblem hashed from text
+      let h = 0;
+      for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0;
+      const hue = h % 360;
+      ctx.fillStyle = `hsla(${hue}, 80%, 60%, 0.85)`;
+      ctx.beginPath();
+      ctx.arc(112, 112, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `hsla(${(hue + 140) % 360}, 90%, 75%, 0.9)`;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(66, 66, 92, 92);
+    }
+  }
+
+  function createCustomTextPair(text) {
+    const caption = (text || 'a photo of an object').trim();
+    const id = 'textgen-' + Date.now();
+    const c = makeCanvas();
+    drawGeneratedScene(c.getContext('2d'), caption);
+    canvasCache[id] = c;
+
+    const tokens = tokenizeCaption(caption);
+    const words = tokens.slice(1, -1);
+    const titleWords = words.filter((w) => !['a', 'an', 'the', 'of', 'in', 'on', 'at', 'with', 'photo', 'picture'].includes(w));
+    const title = (titleWords.slice(0, 2).join(' ') || words.slice(0, 2).join(' ') || 'Custom Pair')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+    const shortCaption = words.slice(0, 3).join(' ') || 'custom text';
+    const textVec = embedTextPrompt(caption);
+    const pixelVec = embedCanvasPixels(c);
+    // Blend semantic concept vector & rendered pixels so generated image aligns cleanly
+    const vec = normalize(textVec.map((val, idx) => val * 0.72 + pixelVec[idx] * 0.28));
+
+    return {
+      id,
+      title,
+      caption,
+      shortCaption,
+      tokens,
+      vec,
+      textVec,
+      zeroShotLabels: [
+        caption,
+        'a photo of a tabby cat',
+        'a photo of a red sports car',
+        'a photo of a snow mountain',
+        'a photo of a cup of coffee'
+      ],
+      isGenerated: true
+    };
+  }
+
+  function updatePairCaption(pair, newText) {
+    const caption = (newText || '').trim();
+    if (!caption) return pair;
+    const tokens = tokenizeCaption(caption);
+    const words = tokens.slice(1, -1);
+    pair.caption = caption;
+    pair.shortCaption = words.slice(0, 3).join(' ') || 'custom';
+    pair.tokens = tokens;
+    pair.textVec = embedTextPrompt(caption);
+    pair.customCaption = true;
+    return pair;
   }
 
   function createCustomImageEntry(imgElement, fileName) {
@@ -718,7 +920,8 @@ window.VLDataset = (function () {
       for (let j = 0; j < n; j++) {
         // Slight deterministic perturbation off-diagonal so pairs feel natural
         const raw = dot(imgVecs[i], txtVecs[j]);
-        const cos = i === j ? Math.min(0.99, Math.max(0.86, raw)) : Math.min(0.82, raw * 0.85);
+        const isCustomCap = Boolean(batchPairs[j].customCaption);
+        const cos = i === j && !isCustomCap ? Math.min(0.99, Math.max(0.86, raw)) : (i === j ? Math.min(0.99, raw) : Math.min(0.82, raw * 0.85));
         const cl = t * cos;
         const sl = t * cos + b;
         const sp = sigmoid(sl);
@@ -816,9 +1019,13 @@ window.VLDataset = (function () {
   return {
     PAIRS,
     getCanvas,
+    normalize,
     embedCanvasPixels,
     embedTextPrompt,
+    tokenizeCaption,
     createCustomImageEntry,
+    createCustomTextPair,
+    updatePairCaption,
     computeBatchMetrics,
     evaluateZeroShot,
     sigmoid

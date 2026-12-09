@@ -79,12 +79,34 @@
             <p>Drag to orbit 360° · Scroll to zoom · Click any <strong>3D Image</strong>, <strong>Caption</strong>, or <strong>Matrix Bar</strong> to inspect pairwise alignment &amp; loss.</p>
           </div>
           <div class="head-tools">
-            <form id="custom-prompt-form" class="custom-form">
-              <input id="custom-prompt-input" type="text" placeholder="Add zero-shot prompt (e.g. a photo of a dog)..." maxlength="70" />
-              <button class="btn btn-outline btn-sm" type="submit">+ Test Prompt</button>
-            </form>
             <label class="btn btn-outline btn-sm upload-btn" for="upload-input">+ Upload Image</label>
             <input id="upload-input" type="file" accept="image/*" hidden />
+          </div>
+        </div>
+
+        <!-- Custom Text Input & Pair Generator Workbench -->
+        <div class="custom-workbench">
+          <form id="custom-text-form" class="workbench-row">
+            <div class="workbench-input-wrap">
+              <label class="workbench-label" for="custom-text-input">Customize Text Input (Text Tower / Generator):</label>
+              <input id="custom-text-input" type="text" placeholder="Type any text (e.g. a golden dog running on green grass at sunset)..." maxlength="90" />
+            </div>
+            <div class="workbench-actions">
+              <button id="btn-gen-pair" class="btn btn-primary btn-sm" type="submit">✦ Generate 3D Pair</button>
+              <button id="btn-update-caption" class="btn btn-outline btn-sm" type="button">↻ Update Active T₁</button>
+              <button id="btn-add-prompt" class="btn btn-ghost btn-sm" type="button">+ Zero-Shot Prompt</button>
+            </div>
+          </form>
+          <div class="workbench-footer">
+            <div class="quick-presets">
+              <span class="quick-lbl">Try text:</span>
+              <button class="quick-chip" type="button" data-text="a golden dog running on green grass">golden dog on grass</button>
+              <button class="quick-chip" type="button" data-text="a blue sports car under neon night sky">neon night sports car</button>
+              <button class="quick-chip" type="button" data-text="a red sailboat cruising at golden sunset">sunset sailboat</button>
+              <button class="quick-chip" type="button" data-text="a steaming latte cup on wooden table">steaming latte cup</button>
+              <button class="quick-chip" type="button" data-text="a snow mountain peak under starry night">starry snow mountain</button>
+            </div>
+            <div id="custom-text-status" class="workbench-status">Ready — generate a new (Image, Text) pair, update active Tⱼ, or test a zero-shot prompt.</div>
           </div>
         </div>
 
@@ -153,6 +175,11 @@
                   <div class="insp-sub" id="insp-caption">"a close-up photo of a tabby cat with green eyes"</div>
                   <div class="metric-chips" id="insp-chips"></div>
                 </div>
+              </div>
+
+              <div class="sub-block">
+                <div class="sub-label">Text Tower Tokens ([SOS] → Causal Transformer → [EOS])</div>
+                <div class="token-strip" id="insp-tokens"></div>
               </div>
 
               <div class="sub-block">
